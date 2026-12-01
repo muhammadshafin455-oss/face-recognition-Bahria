@@ -58,7 +58,7 @@ class CurrentUser:
 # Neon is a remote database; the live camera posts several frames per second, so a
 # short-lived in-process cache of session lookups avoids a network round-trip per frame.
 # Logout / deactivation / password change clear it explicitly.
-_AUTH_CACHE_TTL_S = 15.0
+_AUTH_CACHE_TTL_S = 60.0
 _auth_cache: dict[str, tuple[float, AuthSession, User]] = {}
 _auth_lock = threading.Lock()
 

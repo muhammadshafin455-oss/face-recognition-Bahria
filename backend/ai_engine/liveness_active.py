@@ -31,8 +31,8 @@ CHEEK_IMG_RIGHT = 454
 
 PROMPTS = {
     "BLINK": "Blink slowly",
-    "TURN_LEFT": "Turn your head to your left, then back",
-    "TURN_RIGHT": "Turn your head to your right, then back",
+    "TURN_LEFT": "Turn your head toward your LEFT shoulder, then back",
+    "TURN_RIGHT": "Turn your head toward your RIGHT shoulder, then back",
 }
 
 
@@ -87,6 +87,7 @@ class Challenge:
     state: ChallengeState = ChallengeState.WAIT_NEUTRAL
     observations: int = 0
     fail_reason: str | None = None
+    wrong_direction_seen: bool = False
     history: list[FaceSignals] = field(default_factory=list)
 
     @property
@@ -116,7 +117,8 @@ def step(ch: Challenge, sig: FaceSignals | None, now: float, policy: LivenessPol
         ch.state, ch.fail_reason = ChallengeState.FAILED, "CHALLENGE_BINDING_MISMATCH"
         return ch
     if now > ch.expires_at:
-        ch.state, ch.fail_reason = ChallengeState.FAILED, "CHALLENGE_TIMEOUT"
+        ch.state = ChallengeState.FAILED
+        ch.fail_reason = "WRONG_DIRECTION_TIMEOUT" if ch.wrong_direction_seen else "CHALLENGE_TIMEOUT"
         return ch
     if sig is None:
         return ch   # landmarks not found this frame; keep waiting until timeout
@@ -137,8 +139,10 @@ def step(ch: Challenge, sig: FaceSignals | None, now: float, policy: LivenessPol
         if sig.yaw * wanted > policy.yaw_turn:
             ch.state = ChallengeState.WAIT_RETURN
         elif sig.yaw * -wanted > policy.yaw_turn:
-            # Turning the wrong way suggests a pre-recorded video rather than a live response.
-            ch.state, ch.fail_reason = ChallengeState.FAILED, "WRONG_DIRECTION"
+            # A turn the wrong way is NOT accepted, but it is not an instant fail either:
+            # people mix up left/right on a mirrored preview. Only the requested direction
+            # passes, and the timeout still applies.
+            ch.wrong_direction_seen = True
         return ch
 
     if ch.state is ChallengeState.WAIT_RETURN:

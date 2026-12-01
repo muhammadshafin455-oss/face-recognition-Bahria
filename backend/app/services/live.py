@@ -30,6 +30,7 @@ from ai_engine.quality import assess
 from ai_engine.runtime import engine, template_cache
 from ai_engine.tracking import IouTracker, Track
 from app.core.config import get_settings
+from app.core.db import SessionLocal
 from app.core.errors import ApiError
 from app.models import AttendanceRecord, AttendanceSession, DecisionEvent, ModelConfig, ReviewItem, SessionRoster, Student
 from app.schemas import BoxOut, ChallengeOut, FrameResultOut, SessionCounts, TrackOut
@@ -64,7 +65,7 @@ class SessionRuntime:
     config: EngineConfig
     roster: set[uuid.UUID]
     names: dict[uuid.UUID, str]
-    tracker: IouTracker = field(default_factory=IouTracker)
+    tracker: IouTracker = field(default_factory=lambda: IouTracker(max_age_s=4.0))
     lock: threading.Lock = field(default_factory=threading.Lock)
     last_seq: int = -1
     last_processed: float = 0.0
@@ -74,6 +75,7 @@ class SessionRuntime:
     allowed_users: set[uuid.UUID] = field(default_factory=set)
     counts: SessionCounts | None = None
     counts_at: float = 0.0
+    counts_refreshing: bool = False
 
 
 class LiveRegistry:
@@ -110,7 +112,7 @@ class LiveRegistry:
         if paused is not None:
             rt.paused = paused
             if paused:   # pausing resets in-progress liveness so nothing goes stale
-                rt.tracker = IouTracker()
+                rt.tracker = IouTracker(max_age_s=4.0)
                 rt.challenge_owner = None
         if status == "CLOSED":
             with self._lock:
@@ -206,11 +208,31 @@ def process_frame(db: Session, rt: SessionRuntime, jpeg: bytes, seq: int, captur
         rt.lock.release()
 
 
+def _refresh_counts_async(rt: SessionRuntime) -> None:
+    """Neon is remote (and can be slow); never make a camera frame wait for a counts query."""
+    if rt.counts_refreshing:
+        return
+    rt.counts_refreshing = True
+
+    def work() -> None:
+        try:
+            with SessionLocal() as db2:
+                rt.counts = session_counts(db2, rt.session_id)
+                rt.counts_at = time.monotonic()
+        except Exception:  # noqa: BLE001 - keep serving the cached value
+            log.warning("Could not refresh session counts", exc_info=True)
+        finally:
+            rt.counts_refreshing = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
 def _counts(db: Session, rt: SessionRuntime) -> SessionCounts:
-    # Neon is remote; cache counts briefly instead of querying on every frame.
-    if rt.counts is None or time.monotonic() - rt.counts_at > 2.0:
-        rt.counts = session_counts(db, rt.session_id)
+    if rt.counts is None:
+        rt.counts = session_counts(db, rt.session_id)   # first frame only
         rt.counts_at = time.monotonic()
+    elif time.monotonic() - rt.counts_at > 3.0:
+        _refresh_counts_async(rt)
     return rt.counts
 
 

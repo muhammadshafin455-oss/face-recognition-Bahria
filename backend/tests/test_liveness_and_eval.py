@@ -35,7 +35,10 @@ def test_turn_left_and_wrong_direction():
     right = la.FaceSignals(ear=0.3, yaw=-0.2)
     assert _run(_ch("TURN_LEFT"), [NEUTRAL, left, NEUTRAL]).state is la.ChallengeState.PASSED
     ch = _run(_ch("TURN_LEFT"), [NEUTRAL, right])
-    assert ch.state is la.ChallengeState.FAILED and ch.fail_reason == "WRONG_DIRECTION"
+    assert ch.state is la.ChallengeState.WAIT_ACTION and ch.wrong_direction_seen   # not accepted, not failed
+    la.step(ch, NEUTRAL, 6.0, P, "t-1", "s")
+    assert ch.fail_reason == "WRONG_DIRECTION_TIMEOUT"
+    assert _run(_ch("TURN_LEFT"), [NEUTRAL, right, NEUTRAL, left, NEUTRAL]).state is la.ChallengeState.PASSED
 
 
 def test_challenge_timeout_and_binding():

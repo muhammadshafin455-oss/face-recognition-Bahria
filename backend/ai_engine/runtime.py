@@ -148,7 +148,7 @@ TemplateLoader = Callable[[], dict[uuid.UUID, CachedTemplate]]
 class TemplateCache:
     """Gallery of decrypted templates for students with active consent + active template."""
 
-    def __init__(self, ttl_s: float = 60.0) -> None:
+    def __init__(self, ttl_s: float = 600.0) -> None:
         self._lock = threading.Lock()
         self._data: dict[uuid.UUID, CachedTemplate] | None = None
         self._loaded_at = 0.0

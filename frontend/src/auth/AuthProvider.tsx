@@ -38,24 +38,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("sa:unauthenticated", onUnauth);
   }, [qc]);
 
+  // Drop every cached query EXCEPT "me". qc.clear() would also remove the "me" query
+  // that useQuery above is subscribed to, so the new user would never reach the UI.
+  const resetOtherQueries = useCallback(() => {
+    const meKey = JSON.stringify(qk.me);
+    qc.removeQueries({ predicate: (q) => JSON.stringify(q.queryKey) !== meKey });
+  }, [qc]);
+
   const login = useCallback(
     async (body: LoginIn) => {
       const res = await api.auth.login(body);
-      qc.clear();
+      resetOtherQueries();
       qc.setQueryData(qk.me, res);
       return res;
     },
-    [qc],
+    [qc, resetOtherQueries],
   );
 
   const logout = useCallback(async () => {
     try {
       await api.auth.logout();
     } finally {
-      qc.clear();
+      resetOtherQueries();
       qc.setQueryData(qk.me, null);
     }
-  }, [qc]);
+  }, [qc, resetOtherQueries]);
 
   const value = useMemo<AuthCtx>(() => {
     const user = me.data?.user ?? null;
