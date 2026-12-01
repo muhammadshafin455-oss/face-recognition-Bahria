@@ -1,0 +1,69 @@
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* PRD §4 semantic tokens (RGB triplets so Tailwind alpha modifiers work) */
+:root {
+  --color-canvas: 9 9 11;            /* #09090B */
+  --color-sidebar: 13 13 16;         /* #0D0D10 */
+  --color-surface: 20 20 23;         /* #141417 */
+  --color-surface-raised: 28 28 33;  /* #1C1C21 */
+  --color-border: 48 48 56;          /* #303038 */
+  --color-brand: 225 29 72;          /* #E11D48 */
+  --color-brand-hover: 190 18 60;    /* #BE123C */
+  --color-brand-soft: 53 18 30;      /* #35121E */
+  --color-brand-text: 253 164 175;   /* #FDA4AF */
+  --color-text: 250 250 250;         /* #FAFAFA */
+  --color-text-secondary: 180 180 190; /* #B4B4BE */
+  --color-text-muted: 146 146 158;   /* #92929E */
+  --color-success: 74 222 128;       /* #4ADE80 */
+  --color-warning: 251 191 36;       /* #FBBF24 */
+  --color-danger: 251 113 133;       /* #FB7185 */
+  --color-info: 96 165 250;          /* #60A5FA */
+  --color-focus: 252 165 165;        /* #FCA5A5 */
+  color-scheme: dark;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-canvas font-sans text-[15px] leading-normal text-text antialiased;
+    font-feature-settings: "ss01";
+  }
+  h1, h2, h3, h4 { @apply font-display tracking-tight; }
+  :focus-visible { @apply outline-none ring-2 ring-focus ring-offset-2 ring-offset-canvas; }
+  ::selection { @apply bg-brand-soft text-text; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .card { @apply rounded-card border border-border bg-surface; }
+  .input {
+    @apply h-10 w-full rounded-control border border-border bg-canvas px-3 text-sm text-text placeholder:text-text-muted
+      transition-colors hover:border-text-muted/60 focus-visible:border-focus disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-text-secondary; }
+  .table-base { @apply w-full border-collapse text-[13.5px]; }
+  .table-base th { @apply border-b border-border px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-text-muted; }
+  .table-base td { @apply border-b border-border/60 px-4 py-3 align-middle text-text-secondary; }
+  .table-base tbody tr { @apply transition-colors hover:bg-surface-raised/60; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
