@@ -1,0 +1,43 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+htmlcov/
+.coverage
+
+# Model artifacts (downloaded / trained locally; see backend/models/README.md)
+backend/models/*.onnx
+backend/models/*.task
+backend/models/*.joblib
+backend/models/*.pkl
+
+# Biometric / research data must never be committed
+backend/data/
+datasets/
+*.mp4
+*.avi
+
+# Node
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
