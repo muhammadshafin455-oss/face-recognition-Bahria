@@ -4,8 +4,12 @@ Base path: `/api/v1`. JSON bodies are **camelCase** (DTOs in `backend/app/schema
 Interactive docs: `http://localhost:8000/api/docs` while the backend runs.
 
 ## Conventions
-- **Auth:** server-side revocable sessions. `POST /auth/login` sets `sa_session` (HttpOnly, SameSite=Lax) and `sa_csrf` (readable) cookies.
-- **CSRF:** every `POST/PUT/PATCH/DELETE` (except login) must send header `X-CSRF-Token: <value of sa_csrf cookie>`.
+- **Auth (per-tab sessions):** server-side revocable sessions. `POST /auth/login` returns `sessionToken` once; the
+  frontend keeps it in `sessionStorage` (private to one tab) and sends `Authorization: Bearer <token>` on every request.
+  Two tabs can therefore be signed in as different users (e.g. admin + teacher), and signing out in one does not affect
+  the other. Only the SHA-256 hash of the token is stored; tokens expire and are revoked on logout.
+- **CSRF:** not applicable — bearer tokens are never attached automatically by the browser. CSV downloads use `fetch`
+  with the header, not plain links.
 - **Pagination:** `?page=1&pageSize=25` → `{items, total, page, pageSize}`.
 - **Errors:** `{code, message, fieldErrors?, requestId}`. Codes: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `CONFLICT` / `VERSION_CONFLICT` / `SESSION_CLOSED`, 422 `VALIDATION_ERROR`, 429 `RATE_LIMITED`, 503 `ENGINE_NOT_READY` / `DATABASE_UNAVAILABLE`.
 - **Roles:** `ADMIN`, `TEACHER`, `EVALUATOR`. Teachers are scoped to assigned courses in every query.

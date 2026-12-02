@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "@/api/client";
+import { ApiError, clearToken, getToken, setToken } from "@/api/client";
 import { api, qk } from "@/api/endpoints";
 import type { LoginIn, MeOut, Role, UserOut } from "@/api/types";
 
@@ -16,15 +16,24 @@ interface AuthCtx {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
+/**
+ * Per-tab authentication: each tab keeps its own session token (see api/client.ts),
+ * so an admin tab and a teacher tab can be open side by side. Signing in or out in
+ * one tab never changes another tab.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const me = useQuery({
     queryKey: qk.me,
     queryFn: async () => {
+      if (!getToken()) return null; // this tab has not signed in
       try {
         return await api.auth.me();
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return null;
+        if (e instanceof ApiError && e.status === 401) {
+          clearToken();
+          return null;
+        }
         throw e;
       }
     },
@@ -33,7 +42,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const onUnauth = () => qc.setQueryData(qk.me, null);
+    const onUnauth = () => {
+      clearToken();
+      qc.setQueryData(qk.me, null);
+    };
     window.addEventListener("sa:unauthenticated", onUnauth);
     return () => window.removeEventListener("sa:unauthenticated", onUnauth);
   }, [qc]);
@@ -48,8 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (body: LoginIn) => {
       const res = await api.auth.login(body);
+      if (!res.sessionToken) throw new ApiError(500, "NO_TOKEN", "Server did not return a session token");
+      setToken(res.sessionToken);
       resetOtherQueries();
-      qc.setQueryData(qk.me, res);
+      qc.setQueryData(qk.me, { ...res, sessionToken: null });
       return res;
     },
     [qc, resetOtherQueries],
@@ -59,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.auth.logout();
     } finally {
+      clearToken();
       resetOtherQueries();
       qc.setQueryData(qk.me, null);
     }

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardCheck, Download, Pencil, ScanFace } from "lucide-react";
+import { ClipboardCheck, Pencil, ScanFace } from "lucide-react";
 import { ApiError, errorMessage } from "@/api/client";
 import { api, qk } from "@/api/endpoints";
+import { DownloadButton } from "@/components/ui/DownloadButton";
 import type { SessionAttendanceRow } from "@/api/types";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -80,9 +81,7 @@ export default function SessionDetailPage() {
           <>
             {s.status === "ACTIVE" && <Button variant="primary" icon={<ScanFace className="h-4 w-4" aria-hidden />} onClick={() => nav(`/attendance/live?session=${s.id}`)}>Open live view</Button>}
             {s.counts.pendingReviews > 0 && <Button icon={<ClipboardCheck className="h-4 w-4" aria-hidden />} onClick={() => nav(`/reviews?sessionId=${s.id}`)}>Reviews ({s.counts.pendingReviews})</Button>}
-            <a href={api.sessions.csvUrl(s.id)} className="inline-flex h-10 items-center gap-2 rounded-control border border-border bg-surface-raised px-4 text-sm font-semibold hover:border-text-muted/60" download>
-              <Download className="h-4 w-4" aria-hidden />Export CSV
-            </a>
+            <DownloadButton onDownload={() => api.sessions.downloadCsv(s.id)}>Export CSV</DownloadButton>
           </>
         }
       />

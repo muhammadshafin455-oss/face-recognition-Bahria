@@ -30,14 +30,15 @@ router = APIRouter(tags=["auth"])
 _DUMMY_HASH = hash_password("not-a-real-password-dummy")
 
 
-def _me(user: User, csrf: str) -> MeOut:
-    return MeOut(user=UserOut.model_validate(user), permissions=ROLE_PERMISSIONS.get(user.role, []), csrf_token=csrf)
+def _me(user: User, csrf: str, token: str | None = None) -> MeOut:
+    return MeOut(user=UserOut.model_validate(user), permissions=ROLE_PERMISSIONS.get(user.role, []),
+                 csrf_token=csrf, session_token=token)
 
 
-def _set_cookies(response: Response, token: str, csrf: str, max_age: int) -> None:
-    s = get_settings()
-    response.set_cookie(SESSION_COOKIE, token, max_age=max_age, httponly=True, samesite="lax", secure=s.cookie_secure, path="/")
-    response.set_cookie(CSRF_COOKIE, csrf, max_age=max_age, httponly=False, samesite="lax", secure=s.cookie_secure, path="/")
+def _clear_legacy_cookies(response: Response) -> None:
+    # Earlier builds used a shared cookie; remove it so it can never leak between tabs.
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(CSRF_COOKIE, path="/")
 
 
 @router.post("/auth/login", response_model=MeOut)
@@ -61,8 +62,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     audit(db, user.id, "auth.login", "user", user.id)
     db.commit()
     login_limiter.reset(key)
-    _set_cookies(response, token, csrf, int(ttl.total_seconds()))
-    return _me(user, csrf)
+    _clear_legacy_cookies(response)
+    return _me(user, csrf, token)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -74,8 +75,7 @@ def logout(response: Response, cu: CurrentUser = Depends(get_current_user), db: 
     db.commit()
     invalidate_auth_cache(cu.id)
     response.status_code = 204
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    response.delete_cookie(CSRF_COOKIE, path="/")
+    _clear_legacy_cookies(response)
     return response
 
 

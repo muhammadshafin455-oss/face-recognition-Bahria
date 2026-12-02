@@ -27,6 +27,7 @@ export interface MeOut {
   user: UserOut;
   permissions: string[];
   csrfToken: string;
+  sessionToken?: string | null;
 }
 
 export interface LoginIn {

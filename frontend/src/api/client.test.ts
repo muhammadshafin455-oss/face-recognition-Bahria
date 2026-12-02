@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, buildUrl, CSRF_HEADER, readCookie, request } from "./client";
+import { ApiError, AUTH_HEADER, buildUrl, clearToken, readCookie, request, setToken } from "./client";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -22,28 +22,29 @@ describe("request", () => {
   const fetchMock = vi.fn();
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
-    document.cookie = "sa_csrf=token-123; path=/";
+    setToken("tab-token-123");
   });
   afterEach(() => {
     fetchMock.mockReset();
     vi.unstubAllGlobals();
-    document.cookie = "sa_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+    clearToken();
   });
 
-  it("sends the CSRF header on mutating requests", async () => {
+  it("sends this tab's bearer token and no cookies", async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
     await request("/sessions", { method: "POST", body: { courseId: "x" } });
     const [, init] = fetchMock.mock.calls[0]!;
-    expect((init.headers as Record<string, string>)[CSRF_HEADER]).toBe("token-123");
-    expect(init.credentials).toBe("same-origin");
+    expect((init.headers as Record<string, string>)[AUTH_HEADER]).toBe("Bearer tab-token-123");
+    expect(init.credentials).toBe("omit");
     expect(init.body).toBe(JSON.stringify({ courseId: "x" }));
   });
 
-  it("does not send the CSRF header on GET", async () => {
+  it("sends no Authorization header when this tab is signed out", async () => {
+    clearToken();
     fetchMock.mockResolvedValue(jsonResponse(200, []));
     await request("/courses");
     const [, init] = fetchMock.mock.calls[0]!;
-    expect((init.headers as Record<string, string>)[CSRF_HEADER]).toBeUndefined();
+    expect((init.headers as Record<string, string>)[AUTH_HEADER]).toBeUndefined();
   });
 
   it("does not set Content-Type for FormData bodies", async () => {

@@ -68,9 +68,11 @@ def _mk_user(email: str, role: str) -> uuid.UUID:
 
 
 def _login(c, email: str) -> dict:
+    """Per-tab bearer auth: the client acts as one browser tab holding one token."""
     r = c.post("/api/v1/auth/login", json={"email": email, "password": PW})
     assert r.status_code == 200, r.text
-    return {"X-CSRF-Token": r.json()["csrfToken"]}
+    c.headers["Authorization"] = f"Bearer {r.json()['sessionToken']}"
+    return {}
 
 
 def _setup_course(c, h, n_students=3):
@@ -83,17 +85,24 @@ def _setup_course(c, h, n_students=3):
     return course, ids
 
 
-def test_auth_and_csrf(client):
+def test_auth_and_per_tab_sessions(client):
     _mk_user("admin@t.io", "ADMIN")
     assert client.get("/api/v1/auth/me").status_code == 401
     bad = client.post("/api/v1/auth/login", json={"email": "admin@t.io", "password": "nope"})
     assert bad.status_code == 401 and bad.json()["code"] == "INVALID_CREDENTIALS"
+    _mk_user("teach@t.io", "TEACHER")
     h = _login(client, "admin@t.io")
+    admin_auth = client.headers["Authorization"]
     assert client.get("/api/v1/auth/me").json()["user"]["role"] == "ADMIN"
-    # state-changing request without CSRF header is rejected
-    r = client.post("/api/v1/courses", json={"code": "X-1", "name": "x"})
-    assert r.status_code == 403 and r.json()["code"] == "CSRF_FAILED"
     assert client.post("/api/v1/courses", json={"code": "X-1", "name": "x"}, headers=h).status_code == 201
+    # a second "tab" signs in as a teacher; the admin tab is unaffected
+    _login(client, "teach@t.io")
+    teacher_auth = client.headers["Authorization"]
+    assert client.get("/api/v1/auth/me").json()["user"]["role"] == "TEACHER"
+    assert client.get("/api/v1/auth/me", headers={"Authorization": admin_auth}).json()["user"]["role"] == "ADMIN"
+    client.post("/api/v1/auth/logout")
+    assert client.get("/api/v1/auth/me", headers={"Authorization": teacher_auth}).status_code == 401
+    client.headers["Authorization"] = admin_auth
     assert client.post("/api/v1/auth/logout", headers=h).status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401
 

@@ -41,7 +41,8 @@ class UserOut(CamelModel):
 class MeOut(CamelModel):
     user: UserOut
     permissions: list[str]
-    csrf_token: str
+    csrf_token: str                    # kept for API compatibility; bearer auth needs no CSRF
+    session_token: str | None = None   # only returned once, by POST /auth/login
 
 
 class ChangePasswordIn(CamelModel):

@@ -1,4 +1,4 @@
-import { buildUrl, http, request } from "./client";
+import { downloadFile, http, request } from "./client";
 import type * as T from "./types";
 
 type Q = Record<string, string | number | boolean | null | undefined>;
@@ -61,7 +61,7 @@ export const api = {
       fd.append("capturedAt", capturedAt);
       return request<T.FrameResultOut>(`/sessions/${id}/frames`, { method: "POST", body: fd, signal });
     },
-    csvUrl: (id: string) => buildUrl(`/sessions/${id}/attendance.csv`),
+    downloadCsv: (id: string) => downloadFile(`/sessions/${id}/attendance.csv`, undefined, "attendance.csv"),
   },
   reviews: {
     list: (q: Q) => http.get<T.Page<T.ReviewOut>>("/reviews", q),
@@ -69,7 +69,7 @@ export const api = {
   },
   reports: {
     attendance: (q: Q) => http.get<T.ReportOut>("/reports/attendance", q),
-    csvUrl: (q: Q) => buildUrl("/reports/attendance.csv", q),
+    downloadCsv: (q: Q) => downloadFile("/reports/attendance.csv", q, "attendance-report.csv"),
   },
   engine: { status: () => http.get<T.EngineStatusOut>("/engine/status") },
   evaluation: {

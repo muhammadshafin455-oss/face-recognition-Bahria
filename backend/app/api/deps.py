@@ -1,7 +1,6 @@
 """Authentication, CSRF and authorization dependencies."""
 from __future__ import annotations
 
-import hmac
 import threading
 import time
 import uuid
@@ -72,8 +71,21 @@ def invalidate_auth_cache(user_id: uuid.UUID | None = None) -> None:
                 del _auth_cache[k]
 
 
+def bearer_token(request: Request) -> str | None:
+    auth = request.headers.get("Authorization", "")
+    if auth[:7].lower() == "bearer ":
+        return auth[7:].strip() or None
+    return None
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> CurrentUser:
-    token = request.cookies.get(SESSION_COOKIE)
+    """Per-tab sessions: each browser tab sends its own opaque token as a Bearer header.
+
+    Tokens are random, stored only as SHA-256 hashes, revocable and expiring. Because the
+    browser never attaches them automatically (unlike cookies), CSRF protection is not
+    needed — and two tabs can be signed in as different users at the same time.
+    """
+    token = bearer_token(request)
     if not token:
         raise ApiError(401, "UNAUTHENTICATED", "Please sign in")
     th = hash_token(token)
@@ -95,10 +107,6 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Current
     if sess.revoked_at is not None or sess.expires_at <= utcnow() or not user.active:
         raise ApiError(401, "UNAUTHENTICATED", "Session expired — please sign in again")
 
-    if request.method not in SAFE_METHODS:
-        header = request.headers.get(CSRF_HEADER, "")
-        if not header or not hmac.compare_digest(header, sess.csrf_token):
-            raise ApiError(403, "CSRF_FAILED", "Missing or invalid CSRF token")
     return CurrentUser(user=user, auth_session=sess)
 
 

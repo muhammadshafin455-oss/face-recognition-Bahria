@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, Download } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { api, qk } from "@/api/endpoints";
+import { DownloadButton } from "@/components/ui/DownloadButton";
 import { CHART, ChartFrame, tooltipStyle } from "@/components/ui/ChartFrame";
 import { Card, Input, KpiCard, PageHeader, Select, TableWrap } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/States";
@@ -33,9 +34,7 @@ export default function ReportsPage() {
         title="Reports"
         subtitle="Attendance rate = present ÷ eligible finalized opportunities. Open sessions are excluded unless included explicitly."
         actions={
-          <a href={api.reports.csvUrl(q)} download className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
-            <Download className="h-4 w-4" aria-hidden />Download CSV
-          </a>
+          <DownloadButton variant="primary" onDownload={() => api.reports.downloadCsv(q)}>Download CSV</DownloadButton>
         }
       />
       <div className="card mb-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
